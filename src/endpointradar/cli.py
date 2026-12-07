@@ -535,6 +535,9 @@ def cmd_dashboard(args: argparse.Namespace, style: Style) -> int:
 
 
 def cmd_serve(args: argparse.Namespace, style: Style) -> int:
+    if args.host.lower() not in {"localhost", "127.0.0.1", "::1"}:
+        print(style.red("The unauthenticated dashboard can only bind to localhost, 127.0.0.1, or ::1."), file=sys.stderr)
+        return EXIT_ERROR
     try:
         from .server import app
     except ImportError as exc:  # pragma: no cover - depends on optional extras
@@ -678,7 +681,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # serve
     p_serve = sub.add_parser("serve", help="run the read-only web dashboard (needs the web extra)", parents=[common])
-    p_serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    p_serve.add_argument("--host", default="127.0.0.1", help="loopback bind address (default: 127.0.0.1)")
     p_serve.add_argument("--port", type=int, default=5000, help="port (default: 5000)")
     p_serve.add_argument("--debug", action="store_true", help="run Flask in debug mode")
     p_serve.set_defaults(func=cmd_serve)

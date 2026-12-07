@@ -1,15 +1,30 @@
 from __future__ import annotations
 
+import re
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
-from flask import Flask, abort, jsonify, render_template
+from flask import Flask, abort, jsonify, render_template, request
 
 from . import risk, scanner
 from . import threats as threat_analysis
 
 app = Flask(__name__, template_folder="templates")
+
+
+@app.before_request
+def reject_untrusted_host() -> None:
+    """Reject DNS-rebinding hosts before exposing local scan data.
+
+    This check complements a loopback-only bind; it is not authentication.
+    Accept only exact loopback authorities, including optional TCP ports.
+    """
+    # Validate the raw header: Werkzeug may normalize malformed authorities.
+    host = request.environ.get("HTTP_HOST", "")
+    match = re.fullmatch(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?", host, re.IGNORECASE)
+    if not match or (match.group(1) is not None and not 1 <= int(match.group(1)) <= 65535):
+        abort(403, description="The dashboard accepts loopback hosts only.")
 
 
 def _load_results() -> list[dict[str, Any]]:

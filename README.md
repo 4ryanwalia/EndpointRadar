@@ -511,7 +511,9 @@ screen or wiring into something else.
 The dashboard includes searchable, severity-filtered findings and CSV export of the current view.
 Open it through the local server at `http://127.0.0.1:5000/`, rather than opening the HTML file
 directly. The API does not grant cross-origin access; scan data can contain sensitive device details.
-Keep the server bound to localhost unless you have independently secured access to it.
+The built-in server accepts loopback bind addresses and loopback Host headers only, helping protect
+against DNS rebinding. This is not authentication: anyone with access to the local server can read
+the reports. Custom LAN bind addresses and reverse-proxy hostnames are not supported by `serve`.
 
 | Route | Returns |
 | --- | --- |
@@ -520,8 +522,7 @@ Keep the server bound to localhost unless you have independently secured access 
 | `GET /device/<device_id>` | Full detail, component cards and threat analysis |
 | `GET /device/<device_id>/live-applications` | Running-process list for that device |
 
-It binds to `127.0.0.1` by default. It has **no authentication** — do not expose it to a network you
-do not control.
+It binds to `127.0.0.1` by default and has **no authentication**. Do not expose it to a network.
 
 ## Word and Excel reports
 
