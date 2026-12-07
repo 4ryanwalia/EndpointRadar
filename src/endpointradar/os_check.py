@@ -437,6 +437,18 @@ def _read_secure_boot_servicing_status() -> str:
     return value if kind == winreg.REG_SZ and isinstance(value, str) else ""
 
 
+def _read_secure_boot_servicing_error() -> int | None:
+    """Read the optional Windows Secure Boot servicing error code."""
+    import winreg
+
+    path = r"SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path, 0, winreg.KEY_READ) as key:
+        value, kind = winreg.QueryValueEx(key, "UEFICA2023Error")
+    if kind == winreg.REG_DWORD and type(value) is int and 0 <= value <= 0xFFFFFFFF:
+        return value
+    return None
+
+
 def check_secure_boot_servicing() -> dict:
     """Report Microsoft's documented servicing states; unavailable evidence is unknown."""
     try:
@@ -444,7 +456,11 @@ def check_secure_boot_servicing() -> dict:
     except (ImportError, OSError, ValueError):
         value = ""
     state = {"updated": "updated", "notstarted": "not_started", "inprogress": "in_progress"}.get(value, "unknown")
-    return {"state": state}
+    try:
+        error_code = _read_secure_boot_servicing_error()
+    except (ImportError, OSError, ValueError):
+        error_code = None
+    return {"state": state, "error_code": error_code}
 
 
 def check_device_protection() -> dict:

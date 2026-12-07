@@ -71,6 +71,8 @@ def _build_component_cards(scan: dict[str, Any]) -> list[dict[str, Any]]:
     patches = scan.get("patches") or {}
     antivirus = scan.get("antivirus") or {}
     device_protection = scan.get("device_protection") or {}
+    servicing_error = (scan.get("secure_boot_servicing") or {}).get("error_code")
+    servicing_error_label = f"0x{servicing_error:08X}" if type(servicing_error) is int and 0 <= servicing_error <= 0xFFFFFFFF else "unknown"
 
     def _card(name: str, details: str) -> dict[str, Any]:
         score = int(scores.get(name, 0))
@@ -106,6 +108,7 @@ def _build_component_cards(scan: dict[str, Any]) -> list[dict[str, Any]]:
             "Device Protection",
             f"Secure Boot: {(device_protection.get('secure_boot') or {}).get('state', 'unknown')} | "
             f"2023 certificate servicing: {(scan.get('secure_boot_servicing') or {}).get('state', 'unknown')} | "
+            f"Servicing error code: {servicing_error_label} (nonzero: investigate Windows Secure Boot events) | "
             f"System drive protection: {(device_protection.get('system_drive_encryption') or {}).get('state', 'unknown')}",
         ),
     ]

@@ -2397,6 +2397,8 @@ class EndpointDashboard(tk.Tk):
             "not_started": "Not started",
             "in_progress": "In progress",
         }.get(str(servicing.get("state") or "unknown").lower(), "Unknown")
+        code = servicing.get("error_code")
+        error_label = f"0x{code:08X}" if type(code) is int and 0 <= code <= 0xFFFFFFFF else "Unknown"
         dt = patches.get("most_recent_patch_date")
         date_str = dt if isinstance(dt, str) else (dt.strftime("%Y-%m-%d") if dt else "Unknown")
         lines = [
@@ -2406,6 +2408,7 @@ class EndpointDashboard(tk.Tk):
             f"Warning: {patches.get('patch_warning') or 'None'}",
             "",
             f"Secure Boot 2023 certificate servicing: {servicing_state} (registry-reported)",
+            f"Secure Boot servicing error code: {error_label} (nonzero: investigate Windows Secure Boot events)",
             "This is separate from whether Secure Boot is enabled.",
             "",
             "HotFix inventory is incomplete; verify update compliance separately.",

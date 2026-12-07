@@ -409,6 +409,9 @@ Authenticated scans also read the Windows `UEFICA2023Status` registry value as
 `secure_boot_servicing.state`: `updated`, `not_started`, `in_progress`, or `unknown`. This is
 reported separately from whether Secure Boot is enabled, and does not change the risk score.
 Missing, unavailable, or unrecognized registry values are unknown; older scans may omit the field.
+`secure_boot_servicing.error_code` reports the optional `UEFICA2023Error` DWORD, or `null` if it
+cannot be read. A nonzero code signals a reported servicing error; review Windows Secure Boot events.
+Zero or unknown does not establish complete device security.
 The result reports the Windows servicing status and does not establish complete firmware or device
 security. No registry setting or certificate is changed by this check. See
 [Microsoft's status definitions](https://support.microsoft.com/en-us/servicing/os/secure-boot/2025/09/registry-key-updates-for-secure-boot-windows-devices-with-it-managed-updates).

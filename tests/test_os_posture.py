@@ -14,11 +14,13 @@ class PostureChecks(unittest.TestCase):
     def test_secure_boot_servicing_states_are_informational(self):
         for raw, expected in [("Updated", "updated"), ("NotStarted", "not_started"),
                               ("InProgress", "in_progress"), ("", "unknown"), ("other", "unknown")]:
-            with self.subTest(raw=raw), patch.object(os_check, "_read_secure_boot_servicing_status", return_value=raw):
-                self.assertEqual(os_check.check_secure_boot_servicing(), {"state": expected})
+            with self.subTest(raw=raw), patch.object(os_check, "_read_secure_boot_servicing_status", return_value=raw), \
+                    patch.object(os_check, "_read_secure_boot_servicing_error", return_value=None):
+                self.assertEqual(os_check.check_secure_boot_servicing(), {"state": expected, "error_code": None})
         for error in (FileNotFoundError(), PermissionError(), ImportError()):
-            with self.subTest(error=type(error).__name__), patch.object(os_check, "_read_secure_boot_servicing_status", side_effect=error):
-                self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "unknown"})
+            with self.subTest(error=type(error).__name__), patch.object(os_check, "_read_secure_boot_servicing_status", side_effect=error), \
+                    patch.object(os_check, "_read_secure_boot_servicing_error", return_value=None):
+                self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "unknown", "error_code": None})
 
     def test_secure_boot_servicing_reads_only_string_registry_value(self):
         import sys
@@ -31,7 +33,30 @@ class PostureChecks(unittest.TestCase):
             winreg.OpenKey.assert_called_once_with(winreg.HKEY_LOCAL_MACHINE,
                 r"SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing", 0, winreg.KEY_READ)
             winreg.QueryValueEx.return_value = (123, 4)
-            self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "unknown"})
+            with patch.object(os_check, "_read_secure_boot_servicing_error", return_value=None):
+                self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "unknown", "error_code": None})
+
+    def test_secure_boot_error_read_is_independent_and_strict(self):
+        import sys
+        from unittest.mock import MagicMock
+        winreg = MagicMock()
+        winreg.REG_DWORD = 4
+        with patch.dict(sys.modules, {"winreg": winreg}):
+            for value, kind, expected in [(0, 4, 0), (0x1234, 4, 0x1234), ("5", 4, None), (5, 1, None), (True, 4, None), (-1, 4, None)]:
+                with self.subTest(value=value, kind=kind):
+                    winreg.QueryValueEx.return_value = (value, kind)
+                    self.assertEqual(os_check._read_secure_boot_servicing_error(), expected)
+            self.assertEqual(winreg.QueryValueEx.call_args.args[1], "UEFICA2023Error")
+
+        with patch.object(os_check, "_read_secure_boot_servicing_status", return_value="InProgress"), \
+                patch.object(os_check, "_read_secure_boot_servicing_error", return_value=0x1234):
+            self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "in_progress", "error_code": 0x1234})
+        with patch.object(os_check, "_read_secure_boot_servicing_status", side_effect=PermissionError()), \
+                patch.object(os_check, "_read_secure_boot_servicing_error", return_value=0):
+            self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "unknown", "error_code": 0})
+        with patch.object(os_check, "_read_secure_boot_servicing_status", return_value="Updated"), \
+                patch.object(os_check, "_read_secure_boot_servicing_error", side_effect=FileNotFoundError()):
+            self.assertEqual(os_check.check_secure_boot_servicing(), {"state": "updated", "error_code": None})
 
     def test_os_version_never_claims_support_or_failure(self):
         for info in (
